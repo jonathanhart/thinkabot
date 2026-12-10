@@ -1,0 +1,436 @@
+<title>__TITLE__</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:ital,opsz,wght@0,6..96,500;0,6..96,700;1,6..96,500&family=Figtree:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: a display case at night. Question on top, the map as the lit
+   case, a timeline strip below it to move the light through time. */
+:root {
+  color-scheme: dark;
+  --bg: #15111d;        /* aubergine ink */
+  --surface: #1e1929;
+  --land: #2b2539;      /* unlit countries */
+  --edge: #3d3551;
+  --fg: #f1ebf6;
+  --muted: #a89fbb;
+  --old: __C_OLD__;     /* longest ago */
+  --mid: __C_MID__;
+  --fresh: __C_FRESH__; /* most recent */
+  --display: "Bodoni Moda", "Didot", "Bodoni 72", Georgia, serif;
+  --body: "Figtree", "Segoe UI", system-ui, sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { background: var(--bg); color: var(--fg); }
+body { font-family: var(--body); font-size: 15px; line-height: 1.55; }
+.wrap { max-width: 1120px; margin: 0 auto; padding-inline: 20px; padding-block: 28px 48px; display: grid; gap: 22px; }
+
+header { display: grid; gap: 8px; max-width: 760px; }
+.eyebrow { font-family: var(--mono); font-size: 12px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); }
+h1 { font-family: var(--display); font-weight: 500; font-size: clamp(30px, 5.2vw, 56px); line-height: 1.04; margin: 0; text-wrap: balance; letter-spacing: -0.01em; }
+h1 em { font-style: italic; color: var(--fresh); }
+.lede { color: var(--muted); margin: 0; max-width: 62ch; }
+
+figure { margin: 0; position: relative; background: var(--surface); border: 1px solid var(--edge); border-radius: 6px; overflow: hidden; }
+#map { display: block; width: 100%; height: auto; touch-action: none; cursor: grab; }
+#map:active { cursor: grabbing; }
+.graticule { fill: none; stroke: var(--edge); stroke-width: 0.5; opacity: 0.45; vector-effect: non-scaling-stroke; }
+.land { fill: var(--land); stroke: var(--bg); stroke-width: 0.5; vector-effect: non-scaling-stroke; }
+.hit { stroke-width: 1; vector-effect: non-scaling-stroke; cursor: pointer; transition: stroke-opacity 0.25s; }
+.hit:hover, .hit.active { stroke-width: 2; }
+.glint { cursor: pointer; }
+.glow { pointer-events: none; }
+
+.controls { position: absolute; top: 12px; right: 12px; display: flex; gap: 6px; }
+button { font: 500 13px/1 var(--body); color: var(--fg); background: color-mix(in srgb, var(--surface) 85%, transparent); border: 1px solid var(--edge); border-radius: 4px; padding: 8px 11px; cursor: pointer; }
+button:hover { border-color: var(--muted); }
+button:focus-visible, #timeline:focus-visible { outline: 2px solid var(--fresh); outline-offset: 2px; }
+
+.legend { position: absolute; left: 14px; bottom: 14px; display: grid; gap: 6px; padding: 10px 12px; background: color-mix(in srgb, var(--bg) 82%, transparent); border: 1px solid var(--edge); border-radius: 4px; font-size: 12px; color: var(--muted); max-width: 260px; }
+.ramp { height: 8px; border-radius: 2px; background: linear-gradient(90deg, var(--old), var(--mid), var(--fresh)); }
+.ramp-labels { display: flex; justify-content: space-between; font-family: var(--mono); font-size: 11px; font-variant-numeric: tabular-nums; }
+.legend strong { color: var(--fg); font-weight: 500; }
+
+.tip { position: absolute; pointer-events: none; background: var(--bg); border: 1px solid var(--edge); border-radius: 4px; padding: 9px 11px; font-size: 13px; min-width: 170px; max-width: 240px; box-shadow: 0 6px 24px rgb(0 0 0 / 0.35); }
+.tip b { display: block; font-family: var(--display); font-size: 18px; font-weight: 500; margin-bottom: 2px; }
+.tip span { display: block; color: var(--muted); font-variant-numeric: tabular-nums; }
+
+.strip { display: grid; gap: 6px; }
+.strip-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 16px; }
+.strip-head h2 { font: 600 13px/1.3 var(--body); letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin: 0; }
+.readout { font-family: var(--mono); font-size: 13px; font-variant-numeric: tabular-nums; color: var(--fg); }
+#timeline { display: block; width: 100%; height: auto; cursor: ew-resize; touch-action: none; border-radius: 4px; }
+.axis text { fill: var(--muted); font: 11px var(--mono); }
+.axis line { stroke: var(--edge); }
+.focus-line { stroke: var(--fg); stroke-width: 1.5; }
+.focus-label { fill: var(--fg); font: 500 12px var(--mono); }
+.peak-label { fill: var(--fresh); font: 11px var(--mono); }
+.hint { color: var(--muted); font-size: 13px; margin: 0; }
+
+.guess { display: grid; gap: 10px; max-width: 68ch; }
+.guess-title { font-family: var(--display); font-weight: 500; font-size: clamp(22px, 3vw, 30px); margin: 0; }
+.guess-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.guess-row input { flex: 1 1 220px; min-width: 0; font: 16px var(--body); color: var(--fg); background: var(--surface); border: 1px solid var(--edge); border-radius: 4px; padding: 10px 12px; }
+.guess-row input:focus-visible { outline: 2px solid var(--fresh); outline-offset: 1px; }
+.guess-row button { font-size: 14px; padding: 11px 18px; border-color: var(--fresh); }
+.verdict { margin: 0; min-height: 1.5em; color: var(--muted); font-size: 14px; }
+.verdict.right { color: var(--fresh); }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.panel { border-top: 1px solid var(--edge); padding-top: 18px; display: grid; gap: 12px; max-width: 68ch; }
+.panel h2 { font-family: var(--display); font-weight: 500; font-size: clamp(26px, 4vw, 40px); margin: 0; color: var(--fresh); }
+.panel p { margin: 0; }
+.panel .method { color: var(--muted); font-size: 13.5px; }
+.panel .win a { display: inline-block; font-family: var(--display); font-style: italic; font-size: 20px; color: var(--fresh); text-decoration-thickness: 1px; text-underline-offset: 4px; }
+.panel .win a:hover { text-decoration-thickness: 2px; }
+
+.toast { position: fixed; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); background: var(--surface); border: 1px solid var(--fresh); color: var(--fg); padding: 10px 16px; border-radius: 4px; font-family: var(--display); font-style: italic; font-size: 17px; }
+.flare .hit, .flare .glint { animation: glint 0.9s ease-in-out 3; }
+@keyframes glint { 50% { filter: brightness(2.1) saturate(1.3); } }
+@media (prefers-reduced-motion: reduce) { .flare .hit, .flare .glint { animation: none; filter: brightness(1.6); } .hit { transition: none; } }
+
+@media (max-width: 640px) {
+  .wrap { padding-inline: 16px; }
+  .legend { position: static; max-width: none; margin: 0 12px 12px; }
+  .controls { top: 8px; right: 8px; }
+}
+</style>
+
+<main class="wrap">
+  <header>
+    <div class="eyebrow" id="count">A map puzzle</div>
+    <h1>__TITLE_HTML__</h1>
+    <p class="lede">__LEDE__</p>
+  </header>
+
+  <figure>
+    <svg id="map" role="img" aria-label="World map with the clue countries lit up"></svg>
+    <div class="controls">
+      <button type="button" id="fit">Fit clues</button>
+      <button type="button" id="europe">Europe</button>
+    </div>
+    <div class="legend" aria-hidden="true">
+      <div><strong>Colour</strong> · when it happened, on average</div>
+      <div class="ramp"></div>
+      <div class="ramp-labels"><span id="ramp-old"></span><span id="ramp-new"></span></div>
+      <div><strong>Brightness</strong> · how much happened near the focus year</div>
+    </div>
+    <div class="tip" id="tip" hidden></div>
+  </figure>
+
+  <section class="strip" aria-labelledby="strip-title">
+    <div class="strip-head">
+      <h2 id="strip-title">Reports per year</h2>
+      <div class="readout" id="readout"></div>
+    </div>
+    <svg id="timeline" tabindex="0" role="slider" aria-label="Focus year" aria-valuemin="1999" aria-valuemax="2016"></svg>
+    <p class="hint">Drag along the strip, or focus it and use the arrow keys. The light band shows how much each year counts toward the map.</p>
+  </section>
+
+  <section class="guess" aria-labelledby="guess-title">
+    <h2 id="guess-title" class="guess-title">Think you know?</h2>
+    <form id="guess-form" class="guess-row" autocomplete="off">
+      <label for="guess" class="sr">Your answer</label>
+      <input id="guess" name="guess" type="text" placeholder="Type your answer" spellcheck="false" autocapitalize="off">
+      <button type="submit" id="check">Check</button>
+    </form>
+    <p class="verdict" id="verdict" aria-live="polite"></p>
+    <div class="panel" id="panel" hidden></div>
+  </section>
+</main>
+<div class="toast" id="toast" hidden>All lights on.</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/topojson-client@3.1.0/dist/topojson-client.min.js"></script>
+<script>
+const DATA = /*__DATA__*/null;
+const WORLD = /*__WORLD__*/null;
+const LOCK = /*__LOCK__*/null;
+
+// How far, in years, a report's weight reaches from the focus year.
+// At 10 years away a report counts about 2% as much as one in the focus year.
+const SIGMA = 3.5;
+// Every clue country stays at least this bright, however far from the focus.
+const FLOOR = 0.18;
+const [Y0, Y1] = DATA.window;
+const NAME_FIX = { "United States": "United States of America" };
+const kernel = (d) => Math.exp(-(d * d) / (2 * SIGMA * SIGMA));
+const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+
+// ---- Data ----------------------------------------------------------------
+const countries = new Map();
+const totals = new Map();
+for (const e of DATA.events) {
+  const name = NAME_FIX[e.c] ?? e.c;
+  let c = countries.get(name);
+  if (!c) countries.set(name, (c = { name, label: e.c, years: new Map(), total: 0 }));
+  c.years.set(e.y, (c.years.get(e.y) ?? 0) + e.n);
+  c.total += e.n;
+  totals.set(e.y, (totals.get(e.y) ?? 0) + e.n);
+}
+for (const c of countries.values()) {
+  let s = 0;
+  for (const [y, n] of c.years) s += y * n;
+  c.centre = s / c.total;
+  c.first = Math.min(...c.years.keys());
+  c.last = Math.max(...c.years.keys());
+}
+
+// The peak: the year where kernel-smoothed activity across all countries is highest.
+let peak = Y0;
+{
+  let best = -1;
+  for (let x = Y0; x <= Y1; x += 1) {
+    let s = 0;
+    for (const [y, n] of totals) s += n * kernel(y - x);
+    if (s > best) [best, peak] = [s, x];
+  }
+}
+
+const centres = [...countries.values()].map((c) => c.centre);
+const colourAt = d3.scaleLinear()
+  .domain([d3.min(centres), d3.max(centres)])
+  .range([0, 1])
+  .clamp(true);
+const ramp = d3.interpolateRgbBasis([css("--old"), css("--mid"), css("--fresh")]);
+const colourOfYear = (y) => ramp(colourAt(y));
+document.getElementById("ramp-old").textContent = Math.round(d3.min(centres));
+document.getElementById("ramp-new").textContent = Math.round(d3.max(centres));
+document.getElementById("count").textContent = `${countries.size} countries · ${Y0}–${Y1}`;
+
+function prominence(focus) {
+  const w = new Map();
+  for (const c of countries.values()) {
+    let s = 0;
+    for (const [y, n] of c.years) s += n * kernel(y - focus);
+    w.set(c.name, s);
+  }
+  const max = Math.max(...w.values()) || 1;
+  for (const [k, v] of w) w.set(k, FLOOR + (1 - FLOOR) * Math.sqrt(v / max));
+  return w;
+}
+
+// ---- Map -----------------------------------------------------------------
+const W = 960, H = 500;
+const svg = d3.select("#map").attr("viewBox", `0 0 ${W} ${H}`);
+const world = topojson.feature(WORLD, WORLD.objects.countries);
+const hits = world.features.filter((f) => countries.has(f.properties.name));
+const projection = d3.geoNaturalEarth1().fitExtent(
+  [[70, 50], [W - 70, H - 50]],
+  // Frame the clue countries' centres with a margin, so big countries like the US aren't cut off.
+  { type: "MultiPoint", coordinates: hits.flatMap((f) => {
+    const [lon, lat] = d3.geoCentroid(f);
+    return [[lon - 22, lat - 12], [lon + 16, lat + 12]];
+  }) },
+);
+const path = d3.geoPath(projection);
+
+const defs = svg.append("defs");
+defs.append("filter").attr("id", "glow").attr("x", "-60%").attr("y", "-60%").attr("width", "220%").attr("height", "220%")
+  .append("feGaussianBlur").attr("stdDeviation", 7);
+
+const g = svg.append("g");
+g.append("path").datum(d3.geoGraticule10()).attr("class", "graticule").attr("d", path);
+g.append("g").selectAll("path").data(world.features).join("path").attr("class", "land").attr("d", path);
+
+// Each clue country fills with a radial gradient: brightest at its centre,
+// so the glow reads as a hot spot, not a flat stamp.
+const grads = defs.selectAll("radialGradient").data(hits).join("radialGradient")
+  .attr("id", (_, i) => `grad-${i}`).attr("r", "75%");
+grads.append("stop").attr("offset", "0%");
+grads.append("stop").attr("offset", "100%");
+
+const glowLayer = g.append("g").attr("filter", "url(#glow)");
+const glows = glowLayer.selectAll("path").data(hits).join("path").attr("class", "glow").attr("d", path);
+const shapes = g.append("g").selectAll("path").data(hits).join("path")
+  .attr("class", "hit").attr("d", path).attr("fill", (_, i) => `url(#grad-${i})`);
+
+// Monaco, Liechtenstein and friends vanish at world scale, so they also get a glint.
+const tiny = hits.filter((f) => path.area(f) < 40).map((f) => ({ f, xy: path.centroid(f) }));
+const glints = g.append("g").selectAll("circle").data(tiny).join("circle")
+  .attr("class", "glint").attr("cx", (d) => d.xy[0]).attr("cy", (d) => d.xy[1]);
+
+let zoomK = 1;
+const zoom = d3.zoom().scaleExtent([1, 14]).translateExtent([[-W * 0.5, -H * 0.5], [W * 1.5, H * 1.5]])
+  .on("zoom", (e) => { g.attr("transform", e.transform); zoomK = e.transform.k; paint(); });
+svg.call(zoom).on("dblclick.zoom", null);
+
+function zoomToLonLat([[lon0, lat0], [lon1, lat1]]) {
+  const [x0, y1] = projection([lon0, lat0]), [x1, y0] = projection([lon1, lat1]);
+  const k = Math.min(14, 0.92 / Math.max((x1 - x0) / W, (y1 - y0) / H));
+  const t = d3.zoomIdentity.translate(W / 2, H / 2).scale(k).translate(-(x0 + x1) / 2, -(y0 + y1) / 2);
+  svg.transition().duration(matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 750).call(zoom.transform, t);
+}
+document.getElementById("fit").onclick = () => svg.transition().duration(600).call(zoom.transform, d3.zoomIdentity);
+document.getElementById("europe").onclick = () => zoomToLonLat([[-11, 34], [36, 60]]);
+
+// ---- Tooltip -------------------------------------------------------------
+const tip = document.getElementById("tip");
+const fig = document.querySelector("figure");
+let pinned = null;
+function showTip(event, f) {
+  const c = countries.get(f.properties.name);
+  const p = weights.get(c.name);
+  const span = c.first === c.last ? `${c.first}` : `${c.first}–${c.last}`;
+  tip.innerHTML = `<b>${c.label}</b>
+    <span>${c.total} report${c.total === 1 ? "" : "s"} · ${span}</span>
+    <span>Centred on ${Math.round(c.centre)}</span>
+    <span>Brightness at ${fmtYear(focus)}: ${Math.round(p * 100)}%</span>`;
+  tip.hidden = false;
+  const box = fig.getBoundingClientRect();
+  let x = event.clientX - box.left + 14, y = event.clientY - box.top + 14;
+  x = Math.min(x, box.width - tip.offsetWidth - 8);
+  y = Math.min(y, box.height - tip.offsetHeight - 8);
+  tip.style.left = `${Math.max(8, x)}px`;
+  tip.style.top = `${Math.max(8, y)}px`;
+}
+function bindTip(sel, feature) {
+  sel.on("pointermove", (e, d) => { if (!pinned) showTip(e, feature(d)); })
+    .on("pointerleave", () => { if (!pinned) tip.hidden = true; })
+    .on("click", (e, d) => { e.stopPropagation(); pinned = feature(d); showTip(e, pinned); });
+}
+bindTip(shapes, (d) => d);
+bindTip(glints, (d) => d.f);
+svg.on("click", () => { pinned = null; tip.hidden = true; });
+
+// ---- Timeline ------------------------------------------------------------
+const TW = 960, TH = 150, BASE = 112;
+const tl = d3.select("#timeline").attr("viewBox", `0 0 ${TW} ${TH}`);
+const x = d3.scaleLinear().domain([Y0 - 0.5, Y1 + 0.5]).range([24, TW - 24]);
+const yScale = d3.scaleLinear().domain([0, d3.max(totals.values())]).range([BASE, 30]);
+const bw = (x(1) - x(0)) * 0.6;
+
+const tdefs = tl.append("defs");
+const bandGrad = tdefs.append("linearGradient").attr("id", "band").attr("x1", 0).attr("x2", 0).attr("y1", 0).attr("y2", 1);
+bandGrad.append("stop").attr("offset", "0%").attr("stop-color", css("--fg")).attr("stop-opacity", 0.22);
+bandGrad.append("stop").attr("offset", "100%").attr("stop-color", css("--fg")).attr("stop-opacity", 0.02);
+
+const band = tl.append("path").attr("fill", "url(#band)");
+const years = d3.range(Y0, Y1 + 1);
+tl.append("g").selectAll("rect").data(years).join("rect")
+  .attr("x", (y) => x(y) - bw / 2).attr("width", bw)
+  .attr("y", (y) => yScale(totals.get(y) ?? 0)).attr("height", (y) => BASE - yScale(totals.get(y) ?? 0))
+  .attr("rx", 1.5).attr("fill", (y) => colourOfYear(y));
+const axis = tl.append("g").attr("class", "axis");
+axis.append("line").attr("x1", x(Y0 - 0.5)).attr("x2", x(Y1 + 0.5)).attr("y1", BASE).attr("y2", BASE);
+axis.selectAll("text").data(years.filter((y) => y % 2 === 1)).join("text")
+  .attr("x", (y) => x(y)).attr("y", BASE + 18).attr("text-anchor", "middle").text((y) => y);
+
+tl.append("path").attr("d", `M${x(peak) - 5},${BASE + 30} l5,-7 l5,7 z`).attr("fill", css("--fresh"));
+tl.append("text").attr("class", "peak-label").attr("x", x(peak) + 9).attr("y", BASE + 31).text(`peak ${fmtYear(peak)}`);
+
+const focusLine = tl.append("line").attr("class", "focus-line").attr("y1", 14).attr("y2", BASE);
+const focusDot = tl.append("circle").attr("r", 5).attr("cy", 14).attr("fill", css("--fg"));
+const focusLabel = tl.append("text").attr("class", "focus-label").attr("y", 10);
+
+function fmtYear(y) { return Number.isInteger(y) ? `${y}` : y.toFixed(1); }
+
+// ---- State ---------------------------------------------------------------
+let focus = peak;
+let weights = prominence(focus);
+
+function paint() {
+  hits.forEach((f, i) => {
+    const c = countries.get(f.properties.name), p = weights.get(c.name), col = colourOfYear(c.centre);
+    const stops = grads.filter((_, j) => j === i).selectAll("stop").nodes();
+    d3.select(stops[0]).attr("stop-color", col).attr("stop-opacity", p);
+    d3.select(stops[1]).attr("stop-color", col).attr("stop-opacity", p * 0.42);
+  });
+  shapes.attr("stroke", (f) => colourOfYear(countries.get(f.properties.name).centre))
+    .attr("stroke-opacity", (f) => 0.35 + 0.65 * weights.get(f.properties.name));
+  glows.attr("fill", (f) => colourOfYear(countries.get(f.properties.name).centre))
+    .attr("opacity", (f) => 0.6 * weights.get(f.properties.name) ** 1.5);
+  glints.attr("fill", (d) => colourOfYear(countries.get(d.f.properties.name).centre))
+    .attr("opacity", (d) => weights.get(d.f.properties.name))
+    .attr("r", (d) => (2.5 + 4.5 * weights.get(d.f.properties.name)) / Math.sqrt(zoomK));
+}
+
+function setFocus(v) {
+  focus = Math.max(Y0, Math.min(Y1, Math.round(v)));
+  weights = prominence(focus);
+  const pts = d3.range(Y0 - 0.5, Y1 + 0.51, 0.1).map((t) => [x(t), BASE - kernel(t - focus) * (BASE - 16)]);
+  band.attr("d", `M${x(Y0 - 0.5)},${BASE} ` + pts.map((p) => `L${p[0]},${p[1]}`).join(" ") + ` L${x(Y1 + 0.5)},${BASE} Z`);
+  focusLine.attr("x1", x(focus)).attr("x2", x(focus));
+  focusDot.attr("cx", x(focus));
+  const lx = Math.max(40, Math.min(TW - 40, x(focus)));
+  focusLabel.attr("x", lx).attr("text-anchor", "middle").text(fmtYear(focus));
+  document.getElementById("readout").textContent =
+    `Focus ${fmtYear(focus)} · peak ${fmtYear(peak)}${focus === peak ? " (at peak)" : ""}`;
+  const node = tl.node();
+  node.setAttribute("aria-valuenow", focus);
+  node.setAttribute("aria-valuetext", `Focus year ${fmtYear(focus)}`);
+  paint();
+  if (pinned && !tip.hidden) tip.querySelectorAll("span")[2].textContent =
+    `Brightness at ${fmtYear(focus)}: ${Math.round(weights.get(pinned.properties.name) * 100)}%`;
+}
+
+let dragging = false;
+const fromPointer = (e) => setFocus(x.invert(d3.pointer(e, tl.node())[0]));
+tl.on("pointerdown", (e) => { dragging = true; tl.node().setPointerCapture(e.pointerId); fromPointer(e); })
+  .on("pointermove", (e) => { if (dragging) fromPointer(e); })
+  .on("pointerup pointercancel", () => { dragging = false; });
+tl.on("keydown", (e) => {
+  const step = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1 }[e.key];
+  if (step) { setFocus(focus + step); e.preventDefault(); }
+  if (e.key === "Home") { setFocus(Y0); e.preventDefault(); }
+  if (e.key === "End") { setFocus(Y1); e.preventDefault(); }
+});
+
+// ---- Guess ---------------------------------------------------------------
+// The answer is not in this page. The text shown on a right guess is
+// encrypted with a key derived from the guess itself, so only the right
+// answer can unlock it.
+const b64 = (t) => Uint8Array.from(atob(t), (ch) => ch.charCodeAt(0));
+const normalise = (t) => t.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase()
+  .replace(/[^a-z]+/g, " ").trim().replace(/^the /, "").replace(/ /g, "").replace(/s$/, "");
+async function unlock(guess) {
+  const material = await crypto.subtle.importKey("raw", new TextEncoder().encode(normalise(guess)), "PBKDF2", false, ["deriveKey"]);
+  const key = await crypto.subtle.deriveKey(
+    { name: "PBKDF2", salt: b64(LOCK.salt), iterations: LOCK.iter, hash: "SHA-256" },
+    material, { name: "AES-GCM", length: 256 }, false, ["decrypt"]);
+  for (const blob of LOCK.blobs) {
+    try {
+      return new TextDecoder().decode(await crypto.subtle.decrypt({ name: "AES-GCM", iv: b64(blob.iv) }, key, b64(blob.ct)));
+    } catch {}
+  }
+  return null;
+}
+const form = document.getElementById("guess-form"), input = document.getElementById("guess");
+const verdict = document.getElementById("verdict"), panel = document.getElementById("panel"), check = document.getElementById("check");
+let tries = 0;
+form.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  if (!normalise(input.value)) { verdict.textContent = "Type an answer first."; return; }
+  check.disabled = true;
+  verdict.classList.remove("right");
+  verdict.textContent = "Checking…";
+  const html = await unlock(input.value);
+  check.disabled = false;
+  tries++;
+  if (html) {
+    panel.innerHTML = html;
+    panel.hidden = false;
+    verdict.classList.add("right");
+    verdict.textContent = tries === 1 ? "Right, first try." : `Right, after ${tries} tries.`;
+  } else {
+    verdict.textContent = `Not it. Try again${tries > 2 ? ", and look at the colours" : ""}.`;
+  }
+});
+
+// ---- A small secret: type "lights" ---------------------------------------
+let typed = "";
+const toast = document.getElementById("toast");
+document.addEventListener("keydown", (e) => {
+  if (e.key.length !== 1) return;
+  if (e.target instanceof HTMLInputElement) return;
+  typed = (typed + e.key.toLowerCase()).slice(-6);
+  if (typed !== "lights") return;
+  svg.classed("flare", false);
+  void svg.node().getBoundingClientRect();
+  svg.classed("flare", true);
+  toast.hidden = false;
+  setTimeout(() => { svg.classed("flare", false); toast.hidden = true; }, 2800);
+});
+
+setFocus(peak);
+</script>

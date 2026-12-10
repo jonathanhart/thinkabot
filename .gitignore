@@ -1,0 +1,10 @@
+# Results, topics and data stay local. Topic files describe what you are
+# researching, so they never go in the repo.
+out/
+topics/
+data/
+*.json
+!package.json
+*.sqlite*
+.env
+node_modules/

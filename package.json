@@ -1,0 +1,15 @@
+{
+  "name": "thinkabot",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Rebuilds a record of events from public news reporting, and turns it into a map puzzle.",
+  "license": "MIT",
+  "scripts": {
+    "run": "bun thinkabot.ts run",
+    "export": "bun thinkabot.ts export",
+    "stats": "bun thinkabot.ts stats",
+    "map": "bun map/build.ts",
+    "test": "bun test"
+  }
+}
