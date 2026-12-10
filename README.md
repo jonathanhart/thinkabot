@@ -120,7 +120,7 @@ Add a `map` section to the topic, then run `bun map/build.ts --topic …`. It wr
 How the map works:
 
 - **Colour** is the average year of a country's records, running from the `old` colour to `fresh`.
-- **Brightness** weighs each record by its distance from a focus year (Gaussian, σ = 3.5 years). The focus starts at the year of peak activity, and dragging the timeline strip moves it. A country busy ten years before the focus stays faintly lit, never dark.
+- **Brightness** weighs each record by its distance from a focus year (Gaussian, σ = 1.6 years: half weight at 2 years, almost none at 4). It's measured against the busiest any country gets anywhere on the timeline, so quiet years go nearly dark and busy ones blaze. Colours also lose saturation as they dim. The focus starts at the year of peak activity, dragging the timeline strip moves it smoothly, and the timeline bars dim and brighten with the same window. A link ending in `#2004` opens the map focused on 2004.
 - **What counts:** only `named` records count. `knownEvents` adds events you know about from other sources. `excludeCountries` (default: `match.homeCountries`) stays dark.
 
 **The answer is not in the page:**

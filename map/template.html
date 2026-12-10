@@ -37,10 +37,10 @@ figure { margin: 0; position: relative; background: var(--surface); border: 1px 
 #map:active { cursor: grabbing; }
 .graticule { fill: none; stroke: var(--edge); stroke-width: 0.5; opacity: 0.45; vector-effect: non-scaling-stroke; }
 .land { fill: var(--land); stroke: var(--bg); stroke-width: 0.5; vector-effect: non-scaling-stroke; }
-.hit { stroke-width: 1; vector-effect: non-scaling-stroke; cursor: pointer; transition: stroke-opacity 0.25s; }
+.hit { stroke-width: 1; vector-effect: non-scaling-stroke; cursor: pointer; }
 .hit:hover, .hit.active { stroke-width: 2; }
 .glint { cursor: pointer; }
-.glow { pointer-events: none; }
+.glow { pointer-events: none; mix-blend-mode: screen; }
 
 .controls { position: absolute; top: 12px; right: 12px; display: flex; gap: 6px; }
 button { font: 500 13px/1 var(--body); color: var(--fg); background: color-mix(in srgb, var(--surface) 85%, transparent); border: 1px solid var(--edge); border-radius: 4px; padding: 8px 11px; cursor: pointer; }
@@ -87,7 +87,7 @@ button:focus-visible, #timeline:focus-visible { outline: 2px solid var(--fresh);
 .toast { position: fixed; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); background: var(--surface); border: 1px solid var(--fresh); color: var(--fg); padding: 10px 16px; border-radius: 4px; font-family: var(--display); font-style: italic; font-size: 17px; }
 .flare .hit, .flare .glint { animation: glint 0.9s ease-in-out 3; }
 @keyframes glint { 50% { filter: brightness(2.1) saturate(1.3); } }
-@media (prefers-reduced-motion: reduce) { .flare .hit, .flare .glint { animation: none; filter: brightness(1.6); } .hit { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .flare .hit, .flare .glint { animation: none; filter: brightness(1.6); } }
 
 @media (max-width: 640px) {
   .wrap { padding-inline: 16px; }
@@ -147,11 +147,13 @@ const DATA = /*__DATA__*/null;
 const WORLD = /*__WORLD__*/null;
 const LOCK = /*__LOCK__*/null;
 
-// How far, in years, a report's weight reaches from the focus year.
-// At 10 years away a report counts about 2% as much as one in the focus year.
-const SIGMA = 3.5;
-// Every clue country stays at least this bright, however far from the focus.
-const FLOOR = 0.18;
+// How far, in years, a report's weight reaches from the focus year: full in
+// that year, about half at two years away, almost nothing at four.
+const SIGMA = /*__SIGMA__*/1.6;
+// Clue countries never go fully dark, so they stay findable on hover.
+const FLOOR = 0.04;
+// Below 1 lifts quiet countries at their own peak without flattening the swing.
+const CURVE = 0.5;
 const [Y0, Y1] = DATA.window;
 const NAME_FIX = { "United States": "United States of America" };
 const kernel = (d) => Math.exp(-(d * d) / (2 * SIGMA * SIGMA));
@@ -198,16 +200,31 @@ document.getElementById("ramp-old").textContent = Math.round(d3.min(centres));
 document.getElementById("ramp-new").textContent = Math.round(d3.max(centres));
 document.getElementById("count").textContent = `${countries.size} countries · ${Y0}–${Y1}`;
 
-function prominence(focus) {
+function rawWeights(focus) {
   const w = new Map();
   for (const c of countries.values()) {
     let s = 0;
     for (const [y, n] of c.years) s += n * kernel(y - focus);
     w.set(c.name, s);
   }
-  const max = Math.max(...w.values()) || 1;
-  for (const [k, v] of w) w.set(k, FLOOR + (1 - FLOOR) * Math.sqrt(v / max));
   return w;
+}
+// The most any one country ever weighs, over every focus year. Brightness is
+// measured against this, not against the busiest country right now, so a
+// quiet stretch of the timeline really does go dark.
+let allTimeMax = 0;
+for (let f = Y0; f <= Y1; f += 0.25) for (const v of rawWeights(f).values()) allTimeMax = Math.max(allTimeMax, v);
+function prominence(focus) {
+  const w = rawWeights(focus);
+  for (const [k, v] of w) w.set(k, FLOOR + (1 - FLOOR) * Math.pow(v / (allTimeMax || 1), CURVE));
+  return w;
+}
+// Dim countries lose saturation and lightness; bright ones gain both.
+function vivid(col, p) {
+  const c = d3.hsl(col);
+  c.s = Math.min(1, c.s * (0.35 + 1.0 * p));
+  c.l = Math.min(0.86, c.l * (0.55 + 0.75 * p));
+  return c.formatHex();
 }
 
 // ---- Map -----------------------------------------------------------------
@@ -227,7 +244,7 @@ const path = d3.geoPath(projection);
 
 const defs = svg.append("defs");
 defs.append("filter").attr("id", "glow").attr("x", "-60%").attr("y", "-60%").attr("width", "220%").attr("height", "220%")
-  .append("feGaussianBlur").attr("stdDeviation", 7);
+  .append("feGaussianBlur").attr("stdDeviation", 13);
 
 const g = svg.append("g");
 g.append("path").datum(d3.geoGraticule10()).attr("class", "graticule").attr("d", path);
@@ -302,12 +319,12 @@ const bw = (x(1) - x(0)) * 0.6;
 
 const tdefs = tl.append("defs");
 const bandGrad = tdefs.append("linearGradient").attr("id", "band").attr("x1", 0).attr("x2", 0).attr("y1", 0).attr("y2", 1);
-bandGrad.append("stop").attr("offset", "0%").attr("stop-color", css("--fg")).attr("stop-opacity", 0.22);
+bandGrad.append("stop").attr("offset", "0%").attr("stop-color", css("--fg")).attr("stop-opacity", 0.3);
 bandGrad.append("stop").attr("offset", "100%").attr("stop-color", css("--fg")).attr("stop-opacity", 0.02);
 
 const band = tl.append("path").attr("fill", "url(#band)");
 const years = d3.range(Y0, Y1 + 1);
-tl.append("g").selectAll("rect").data(years).join("rect")
+const bars = tl.append("g").selectAll("rect").data(years).join("rect")
   .attr("x", (y) => x(y) - bw / 2).attr("width", bw)
   .attr("y", (y) => yScale(totals.get(y) ?? 0)).attr("height", (y) => BASE - yScale(totals.get(y) ?? 0))
   .attr("rx", 1.5).attr("fill", (y) => colourOfYear(y));
@@ -323,41 +340,43 @@ const focusLine = tl.append("line").attr("class", "focus-line").attr("y1", 14).a
 const focusDot = tl.append("circle").attr("r", 5).attr("cy", 14).attr("fill", css("--fg"));
 const focusLabel = tl.append("text").attr("class", "focus-label").attr("y", 10);
 
-function fmtYear(y) { return Number.isInteger(y) ? `${y}` : y.toFixed(1); }
+function fmtYear(y) { return `${Math.round(y)}`; }
 
 // ---- State ---------------------------------------------------------------
 let focus = peak;
 let weights = prominence(focus);
 
 function paint() {
+  const colour = (f) => { const c = countries.get(f.properties.name); return vivid(colourOfYear(c.centre), weights.get(c.name)); };
   hits.forEach((f, i) => {
-    const c = countries.get(f.properties.name), p = weights.get(c.name), col = colourOfYear(c.centre);
+    const p = weights.get(f.properties.name), col = colour(f);
     const stops = grads.filter((_, j) => j === i).selectAll("stop").nodes();
-    d3.select(stops[0]).attr("stop-color", col).attr("stop-opacity", p);
-    d3.select(stops[1]).attr("stop-color", col).attr("stop-opacity", p * 0.42);
+    d3.select(stops[0]).attr("stop-color", col).attr("stop-opacity", Math.min(1, p * 1.2));
+    d3.select(stops[1]).attr("stop-color", col).attr("stop-opacity", p * 0.6);
   });
-  shapes.attr("stroke", (f) => colourOfYear(countries.get(f.properties.name).centre))
-    .attr("stroke-opacity", (f) => 0.35 + 0.65 * weights.get(f.properties.name));
-  glows.attr("fill", (f) => colourOfYear(countries.get(f.properties.name).centre))
-    .attr("opacity", (f) => 0.6 * weights.get(f.properties.name) ** 1.5);
-  glints.attr("fill", (d) => colourOfYear(countries.get(d.f.properties.name).centre))
-    .attr("opacity", (d) => weights.get(d.f.properties.name))
+  shapes.attr("stroke", colour)
+    .attr("stroke-opacity", (f) => 0.1 + 0.9 * weights.get(f.properties.name));
+  glows.attr("fill", colour)
+    .attr("opacity", (f) => Math.min(1, 1.15 * weights.get(f.properties.name) ** 1.2));
+  glints.attr("fill", (d) => colour(d.f))
+    .attr("opacity", (d) => 0.15 + 0.85 * weights.get(d.f.properties.name))
     .attr("r", (d) => (2.5 + 4.5 * weights.get(d.f.properties.name)) / Math.sqrt(zoomK));
 }
 
 function setFocus(v) {
-  focus = Math.max(Y0, Math.min(Y1, Math.round(v)));
+  focus = Math.max(Y0, Math.min(Y1, v));
   weights = prominence(focus);
   const pts = d3.range(Y0 - 0.5, Y1 + 0.51, 0.1).map((t) => [x(t), BASE - kernel(t - focus) * (BASE - 16)]);
   band.attr("d", `M${x(Y0 - 0.5)},${BASE} ` + pts.map((p) => `L${p[0]},${p[1]}`).join(" ") + ` L${x(Y1 + 0.5)},${BASE} Z`);
   focusLine.attr("x1", x(focus)).attr("x2", x(focus));
   focusDot.attr("cx", x(focus));
+  bars.attr("opacity", (y) => 0.15 + 0.85 * kernel(y - focus));
   const lx = Math.max(40, Math.min(TW - 40, x(focus)));
   focusLabel.attr("x", lx).attr("text-anchor", "middle").text(fmtYear(focus));
   document.getElementById("readout").textContent =
-    `Focus ${fmtYear(focus)} · peak ${fmtYear(peak)}${focus === peak ? " (at peak)" : ""}`;
+    `Focus ${fmtYear(focus)} · peak ${fmtYear(peak)}${Math.round(focus) === peak ? " (at peak)" : ""}`;
   const node = tl.node();
-  node.setAttribute("aria-valuenow", focus);
+  node.setAttribute("aria-valuenow", Math.round(focus));
   node.setAttribute("aria-valuetext", `Focus year ${fmtYear(focus)}`);
   paint();
   if (pinned && !tip.hidden) tip.querySelectorAll("span")[2].textContent =
@@ -371,7 +390,7 @@ tl.on("pointerdown", (e) => { dragging = true; tl.node().setPointerCapture(e.poi
   .on("pointerup pointercancel", () => { dragging = false; });
 tl.on("keydown", (e) => {
   const step = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1 }[e.key];
-  if (step) { setFocus(focus + step); e.preventDefault(); }
+  if (step) { setFocus(Math.round(focus) + step); e.preventDefault(); }
   if (e.key === "Home") { setFocus(Y0); e.preventDefault(); }
   if (e.key === "End") { setFocus(Y1); e.preventDefault(); }
 });
@@ -432,5 +451,8 @@ document.addEventListener("keydown", (e) => {
   setTimeout(() => { svg.classed("flare", false); toast.hidden = true; }, 2800);
 });
 
-setFocus(peak);
+// A link like …/#2004 opens the map focused on that year.
+const yearFromHash = () => { const m = location.hash.match(/^#(\d{4})$/); return m ? +m[1] : null; };
+addEventListener("hashchange", () => { const y = yearFromHash(); if (y) setFocus(y); });
+setFocus(yearFromHash() ?? peak);
 </script>

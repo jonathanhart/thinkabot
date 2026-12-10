@@ -13,6 +13,8 @@ import { loadTopic, topicPath } from "../src/topic";
 const ROOT = join(import.meta.dir, "..");
 const WORLD_URL = "https://cdn.jsdelivr.net/npm/world-atlas@2.0.2/countries-50m.json";
 const ITERATIONS = 600_000;
+// Width (in years) of the brightness window around the focus year.
+const SIGMA = 1.6;
 const DEFAULTS = {
   title: "What do these countries have in common?",
   lede: "Every lit country is a clue. The brighter it glows, the more happened there around the year in focus. The warmer it burns, the more recent it was.",
@@ -97,7 +99,8 @@ const method =
   `, collected with thinkabot` +
   (known.length ? `, plus ${known.length} events known from other sources${knownOnly.length ? ` (${knownOnly.join(", ")} appear only there)` : ""}` : "") +
   `. Colour is the average year of a country's reports. Brightness weighs each report by how close it is to the focus year: ` +
-  `full weight in that year, about a third at four years away, almost nothing at ten, with every country kept faintly lit. ` +
+  `full weight in that year, about half at ${Math.round(SIGMA * 1.18)} years away, almost nothing at ${Math.round(SIGMA * 2.5)}, ` +
+  `measured against the busiest moment on the whole timeline, so quiet years go nearly dark. ` +
   `Reports are not events: one event can get many stories, and many dates are when a story ran, not when the event happened.` +
   (exclude.size ? ` ${[...exclude].join(", ")} ${exclude.size === 1 ? "is" : "are"} left out on purpose.` : "");
 const r = map.reveal;
@@ -147,7 +150,8 @@ const stripped = template
   .replace("__LEDE__", escapeHtml(map.lede ?? DEFAULTS.lede))
   .replace("__C_OLD__", colors.old)
   .replace("__C_MID__", colors.mid)
-  .replace("__C_FRESH__", colors.fresh);
+  .replace("__C_FRESH__", colors.fresh)
+  .replace("/*__SIGMA__*/1.6", String(SIGMA));
 const page = (lockJson: string, worldJson: string) => stripped
   .replace("/*__DATA__*/null", inline(JSON.stringify(data)))
   .replace("/*__WORLD__*/null", worldJson)
