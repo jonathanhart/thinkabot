@@ -161,7 +161,7 @@ const shareHtml = [
   `<meta property="og:title" content="${shareTitle}">`,
   `<meta property="og:description" content="${shareDesc}">`,
   share?.url ? `<meta property="og:url" content="${escapeHtml(share.url)}">` : "",
-  share?.image ? `<meta property="og:image" content="${escapeHtml(share.image)}"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="A dark world map with a handful of countries glowing">` : "",
+  share?.image ? `<meta property="og:image" content="${escapeHtml(share.image)}"><meta property="og:image:secure_url" content="${escapeHtml(share.image)}"><meta property="og:image:type" content="image/png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="A dark world map with a handful of countries glowing">` : "",
   `<meta name="twitter:card" content="${share?.image ? "summary_large_image" : "summary"}">`,
   share?.image ? `<meta name="twitter:image" content="${escapeHtml(share.image)}">` : "",
 ].filter(Boolean).join("\n");

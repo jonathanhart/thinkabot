@@ -1,3 +1,6 @@
+<!doctype html>
+<html lang="en">
+<head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>__TITLE__</title>
@@ -112,6 +115,8 @@ button:focus-visible, #timeline:focus-visible { outline: 2px solid var(--fresh);
   .controls { top: 8px; right: 8px; }
 }
 </style>
+</head>
+<body>
 
 <main class="wrap">
   <header>
@@ -232,7 +237,13 @@ function rawWeights(focus) {
 // quiet stretch of the timeline really does go dark.
 let allTimeMax = 0;
 for (let f = Y0; f <= Y1; f += 0.25) for (const v of rawWeights(f).values()) allTimeMax = Math.max(allTimeMax, v);
+// The share picture shows every clue lit at once, each at its brightest
+// moment on the timeline, kept well above dark so the preview is colourful.
+const SHARE = document.documentElement.classList.contains("share");
+const bestEver = new Map();
+for (let f = Y0; f <= Y1; f += 0.25) for (const [k, v] of rawWeights(f)) bestEver.set(k, Math.max(bestEver.get(k) ?? 0, v));
 function prominence(focus) {
+  if (SHARE) return new Map([...bestEver].map(([k, v]) => [k, 0.7 + 0.3 * Math.pow(v / (allTimeMax || 1), CURVE)]));
   const w = rawWeights(focus);
   for (const [k, v] of w) w.set(k, FLOOR + (1 - FLOOR) * Math.pow(v / (allTimeMax || 1), CURVE));
   return w;
@@ -474,3 +485,5 @@ const yearFromHash = () => { const m = location.hash.match(/^#(\d{4})$/); return
 addEventListener("hashchange", () => { const y = yearFromHash(); if (y) setFocus(y); });
 setFocus(yearFromHash() ?? peak);
 </script>
+</body>
+</html>
