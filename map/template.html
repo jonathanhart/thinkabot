@@ -570,15 +570,15 @@ setFocus(yearFromHash() ?? peak);
 
 // ---- Player --------------------------------------------------------------
 // Teaches that the timeline is the way in, without a word of instruction:
-//   1. On load the timeline sweeps by itself (hold on the peak, glide to the
-//      last year, back to the first, back to the peak).
+//   1. On load the timeline sweeps by itself: a short hold on the first year,
+//      a glide through to the last, then back to the peak, where it rests.
 //   2. The first touch stops it. A play button appears with a draining ring;
 //      after WAIT ms without a touch, play resumes from wherever the visitor left it.
 //   3. The next touch (or a press of pause) stops it for good. The play button
 //      stays, so they can scrub and think; it only plays again if they press it.
 // Deep links (#2008) start paused with the button showing. Skipped entirely
 // for the share picture and for reduced motion.
-const HOLD = 2.5, TURN = 0.8, SEC_PER_YEAR = 0.8, WAIT = 5000;
+const HOLD = 1.2, TURN = 0.8, SEC_PER_YEAR = 0.8, WAIT = 5000;
 const playBtn = document.getElementById("play");
 const ease = (u) => 0.5 - 0.5 * Math.cos(Math.PI * u);
 let legs = [], leg = 0, clock = 0, last = null, raf = 0, running = false, loop = false;
@@ -660,7 +660,7 @@ if (!SHARE && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
   playBtn.style.setProperty("--wait", `${WAIT / 1000}s`);
   for (const ev of ["pointerdown", "keydown", "wheel", "touchstart"]) addEventListener(ev, onVisitor, { capture: true, passive: true });
   if (yearFromHash()) settle();
-  else run([[peak, Y1], [Y1, Y0], [Y0, peak]], HOLD, false);
+  else { setFocus(Y0); run([[Y0, Y1], [Y1, peak]], HOLD, false); }
 } else {
   playBtn.remove();
 }
