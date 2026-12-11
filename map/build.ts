@@ -68,7 +68,8 @@ const reportCountries = new Set([...merged.values()].map((e) => e.c));
 // passing mentions in the news.
 const knownWeight = map.knownEventWeight ?? 1;
 const known = (map.knownEvents ?? []).filter((k) => k.year >= WINDOW[0] && k.year <= WINDOW[1]);
-for (const k of known) add(k.country, k.year, knownWeight);
+// An event's own weight wins, e.g. a lower one for a less certain event.
+for (const k of known) add(k.country, k.year, k.weight ?? knownWeight);
 const data = { window: WINDOW, events: [...merged.values()].sort((a, b) => a.c.localeCompare(b.c) || a.y - b.y) };
 if (!data.events.length) {
   console.error("nothing to map: no named articles with a country and a year in the window, and no known events.");

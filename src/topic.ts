@@ -38,7 +38,7 @@ export interface TopicFile {
     clues?: string[];
     excludeCountries?: string[];
     // Extra fields (a label, a source) are allowed and stay out of the page.
-    knownEvents?: { country: string; year: number }[];
+    knownEvents?: { country: string; year: number; weight?: number }[];
     knownEventWeight?: number;
     // A visible link to the page's source code. It shows before anyone guesses,
     // so it must not point anywhere that names the answer.
