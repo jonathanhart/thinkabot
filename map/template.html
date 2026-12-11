@@ -81,6 +81,21 @@ button:focus-visible, #timeline:focus-visible { outline: 2px solid var(--fresh);
 
 .strip { display: grid; gap: 6px; }
 .strip-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 16px; }
+.strip-title { display: flex; align-items: center; gap: 10px; }
+/* The play button. It appears after the first touch and teaches that the
+   timeline drives the map: a ring drains for a few seconds, then play resumes. */
+.play { position: relative; width: 30px; height: 30px; padding: 0; border-radius: 50%; border-color: var(--fresh); display: grid; place-items: center; transition: opacity 0.45s ease, transform 0.45s ease; }
+.play.off { opacity: 0; transform: scale(0.6); pointer-events: none; }
+.play .icon { width: 11px; height: 11px; fill: var(--fg); grid-area: 1 / 1; }
+.play .i-pause, .play.playing .i-play { display: none; }
+.play.playing .i-pause { display: block; }
+.play .ring { position: absolute; inset: -4px; width: 36px; height: 36px; transform: rotate(-90deg); display: none; }
+.play .ring circle { fill: none; stroke: var(--fresh); stroke-width: 2; stroke-linecap: round; stroke-dasharray: 100; stroke-dashoffset: 0; }
+.play.countdown .ring { display: block; }
+.play.countdown .ring circle { animation: drain var(--wait, 5s) linear forwards; }
+.play.countdown { animation: pulse 1.25s ease-in-out infinite; }
+@keyframes drain { to { stroke-dashoffset: 100; } }
+@keyframes pulse { 50% { box-shadow: 0 0 0 7px color-mix(in srgb, var(--fresh) 22%, transparent); } }
 .strip-head h2 { font: 600 13px/1.3 var(--body); letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin: 0; }
 .readout { font-family: var(--mono); font-size: 13px; font-variant-numeric: tabular-nums; color: var(--fg); }
 #timeline { display: block; width: 100%; height: auto; cursor: ew-resize; touch-action: none; border-radius: 4px; }
@@ -163,7 +178,14 @@ button:focus-visible, #timeline:focus-visible { outline: 2px solid var(--fresh);
 
   <section class="strip" aria-labelledby="strip-title">
     <div class="strip-head">
-      <h2 id="strip-title">Reports per year</h2>
+      <div class="strip-title">
+        <button type="button" class="play off" id="play" aria-label="Play the timeline">
+          <svg class="ring" viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="16.5" pathLength="100"/></svg>
+          <svg class="icon i-play" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 1.2 10.8 6 2.5 10.8z"/></svg>
+          <svg class="icon i-pause" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 1.2h2.9v9.6H2zM7.1 1.2H10v9.6H7.1z"/></svg>
+        </button>
+        <h2 id="strip-title">Reports per year</h2>
+      </div>
       <div class="readout" id="readout"></div>
     </div>
     <svg id="timeline" tabindex="0" role="slider" aria-label="Focus year" aria-valuemin="1999" aria-valuemax="2016"></svg>
@@ -546,36 +568,101 @@ const yearFromHash = () => { const m = location.hash.match(/^#(\d{4})$/); return
 addEventListener("hashchange", () => { const y = yearFromHash(); if (y) setFocus(y); });
 setFocus(yearFromHash() ?? peak);
 
-// ---- Attract mode ------------------------------------------------------------
-// So visitors who don't realise the timeline is live still see it move: hold
-// on the peak for a moment, glide slowly to the last year, sweep back to the
-// first, return to the peak and rest. Any touch, click, key or scroll stops it
-// for good. Skipped for deep links (#2008), the share picture and reduced motion.
-if (!SHARE && !yearFromHash() && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
-  const HOLD = 2.5, PAUSE = 0.8, SEC_PER_YEAR = 0.8;
-  const legs = [[peak, Y1], [Y1, Y0], [Y0, peak]].filter(([a, b]) => a !== b);
-  const ease = (u) => 0.5 - 0.5 * Math.cos(Math.PI * u);
-  let leg = 0, t = -HOLD, last = null, stopped = false, raf = 0;
-  const stop = () => { stopped = true; cancelAnimationFrame(raf); };
-  for (const ev of ["pointerdown", "keydown", "wheel", "touchstart"]) addEventListener(ev, stop, { capture: true, passive: true });
-  const step = (now) => {
-    if (stopped) return;
-    // A hidden tab pauses requestAnimationFrame; capping the step means the
-    // sweep resumes where it was instead of jumping ahead.
-    t += last === null ? 0 : Math.min(0.05, (now - last) / 1000);
-    last = now;
-    if (t >= 0) {
-      const [a, b] = legs[leg];
-      const u = Math.min(1, t / (Math.abs(b - a) * SEC_PER_YEAR));
-      setFocus(a + (b - a) * ease(u));
-      if (u >= 1) {
-        if (++leg >= legs.length) return;
-        t = -PAUSE;
+// ---- Player --------------------------------------------------------------
+// Teaches that the timeline is the way in, without a word of instruction:
+//   1. On load the timeline sweeps by itself (hold on the peak, glide to the
+//      last year, back to the first, back to the peak).
+//   2. The first touch stops it. A play button appears with a draining ring;
+//      after WAIT ms without a touch, play resumes from wherever the visitor left it.
+//   3. The next touch (or a press of pause) stops it for good. The play button
+//      stays, so they can scrub and think; it only plays again if they press it.
+// Deep links (#2008) start paused with the button showing. Skipped entirely
+// for the share picture and for reduced motion.
+const HOLD = 2.5, TURN = 0.8, SEC_PER_YEAR = 0.8, WAIT = 5000;
+const playBtn = document.getElementById("play");
+const ease = (u) => 0.5 - 0.5 * Math.cos(Math.PI * u);
+let legs = [], leg = 0, clock = 0, last = null, raf = 0, running = false, loop = false;
+let stage = "intro"; // intro → waiting → resumed → settled
+let waitTimer = 0;
+
+function run(newLegs, delay, looping) {
+  cancelAnimationFrame(raf);
+  legs = newLegs.filter(([a, b]) => Math.abs(a - b) > 0.01);
+  leg = 0; clock = -delay; last = null; loop = looping;
+  running = legs.length > 0;
+  if (running) raf = requestAnimationFrame(step);
+}
+function halt() { running = false; cancelAnimationFrame(raf); }
+function step(now) {
+  if (!running) return;
+  // A hidden tab pauses requestAnimationFrame; capping the step means play
+  // resumes where it was instead of jumping ahead.
+  clock += last === null ? 0 : Math.min(0.05, (now - last) / 1000);
+  last = now;
+  if (clock >= 0) {
+    const [a, b] = legs[leg];
+    const u = Math.min(1, clock / (Math.abs(b - a) * SEC_PER_YEAR));
+    setFocus(a + (b - a) * ease(u));
+    if (u >= 1) {
+      if (++leg >= legs.length) {
+        if (!loop) { running = false; return; }
+        legs.push([b, b >= Y1 ? Y0 : Y1]);
       }
+      clock = -TURN;
     }
-    raf = requestAnimationFrame(step);
-  };
-  if (legs.length) raf = requestAnimationFrame(step);
+  }
+  raf = requestAnimationFrame(step);
+}
+// From the current focus, head for the far end and keep sweeping.
+const playFromHere = () => run([[focus, focus >= Y1 - 0.01 ? Y0 : Y1]], 0, true);
+
+function show(state) {
+  playBtn.classList.remove("off", "countdown", "playing");
+  if (state === "countdown") {
+    void playBtn.offsetWidth; // restart the ring
+    playBtn.classList.add("countdown");
+  }
+  if (state === "playing") playBtn.classList.add("playing");
+  playBtn.setAttribute("aria-label", state === "playing" ? "Pause the timeline" : "Play the timeline");
+}
+function startWaiting() {
+  stage = "waiting";
+  show("countdown");
+  clearTimeout(waitTimer);
+  waitTimer = setTimeout(function resume() {
+    // Never take the timeline away mid-drag or while they type an answer.
+    if (dragging || document.activeElement === input) { waitTimer = setTimeout(resume, 1000); return; }
+    stage = "resumed";
+    show("playing");
+    playFromHere();
+  }, WAIT);
+}
+function settle() {
+  stage = "settled";
+  clearTimeout(waitTimer);
+  halt();
+  show("play");
+}
+function onVisitor(e) {
+  if (e.target instanceof Element && e.target.closest("#play")) return; // the button speaks for itself
+  if (stage === "intro") { halt(); startWaiting(); }
+  else if (stage === "waiting") startWaiting();
+  else if (stage === "resumed") settle();
+  else if (running) { halt(); show("play"); }
+}
+playBtn.addEventListener("click", () => {
+  if (stage === "waiting") { clearTimeout(waitTimer); stage = "resumed"; show("playing"); playFromHere(); }
+  else if (running) settle();
+  else { stage = "settled"; show("playing"); playFromHere(); }
+});
+
+if (!SHARE && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+  playBtn.style.setProperty("--wait", `${WAIT / 1000}s`);
+  for (const ev of ["pointerdown", "keydown", "wheel", "touchstart"]) addEventListener(ev, onVisitor, { capture: true, passive: true });
+  if (yearFromHash()) settle();
+  else run([[peak, Y1], [Y1, Y0], [Y0, peak]], HOLD, false);
+} else {
+  playBtn.remove();
 }
 </script>
 </body>
