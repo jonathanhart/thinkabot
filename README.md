@@ -110,6 +110,7 @@ Add a `map` section to the topic, then run `bun map/build.ts --topic …`. It wr
   "excludeCountries": ["Portugal"],
   "knownEvents": [{ "country": "France", "year": 2006, "label": "Lyon, opening night", "source": "festival archive" }],
   "knownEventWeight": 3,
+  "source": { "href": "https://github.com/you/your-repo", "text": "Source code on GitHub", "note": "Open source, MIT." },
   "reveal": {
     "title": "The Copper Moths.",
     "paragraphs": ["Every lit country hosted the Copper Moths."],
@@ -136,6 +137,7 @@ How the map works:
 
   Words in `clues` are deliberate hints and are allowed.
 - **The limit:** someone can still script guesses, at about 40 ms each, so a short list of likely answers would fall quickly. Only an answer kept on a server is fully guess-proof.
+- **`source` is shown before anyone guesses.** It puts a visible source-code link at the bottom of the page. Point it at the tool, never at anything that names the answer; the build scans it like the rest of the page.
 - **Watch the address too.** Host the page somewhere whose URL doesn't name the answer.
 
 ## Built to run slowly

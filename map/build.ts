@@ -140,6 +140,13 @@ for (const [k, v] of Object.entries(colors)) {
   if (!/^#[0-9a-f]{3,8}$/i.test(v)) throw new Error(`map.colors.${k} must be a hex colour like #ff58a6`);
 }
 
+// A visible link to the page's source, for hosts that want it shown up front.
+const src = map.source;
+if (src && !/^https?:\/\//.test(src.href)) throw new Error("map.source.href must be an http(s) link");
+const sourceHtml = src
+  ? `  <footer class="source"><a href="${escapeHtml(src.href)}" rel="noopener">&lt;/&gt; ${escapeHtml(src.text ?? "Source code")} ↗</a>${src.note ? `<small>${escapeHtml(src.note)}</small>` : ""}</footer>`
+  : "";
+
 // "</" inside inline JSON would end the script tag early.
 const inline = (s: string) => s.replace(/<\//g, "<\\/");
 const template = await Bun.file(join(import.meta.dir, "template.html")).text();
@@ -154,6 +161,7 @@ const stripped = template
   .replace("__C_OLD__", colors.old)
   .replace("__C_MID__", colors.mid)
   .replace("__C_FRESH__", colors.fresh)
+  .replace("__SOURCE__", sourceHtml)
   .replace("/*__SIGMA__*/1.6", String(SIGMA));
 const page = (lockJson: string, worldJson: string) => stripped
   .replace("/*__DATA__*/null", inline(JSON.stringify(data)))

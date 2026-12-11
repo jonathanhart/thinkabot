@@ -40,6 +40,9 @@ export interface TopicFile {
     // Extra fields (a label, a source) are allowed and stay out of the page.
     knownEvents?: { country: string; year: number }[];
     knownEventWeight?: number;
+    // A visible link to the page's source code. It shows before anyone guesses,
+    // so it must not point anywhere that names the answer.
+    source?: { href: string; text?: string; note?: string };
     reveal: { title: string; paragraphs: string[]; link?: { text: string; href: string } };
   };
 }
