@@ -543,6 +543,38 @@ document.addEventListener("keydown", (e) => {
 const yearFromHash = () => { const m = location.hash.match(/^#(\d{4})$/); return m ? +m[1] : null; };
 addEventListener("hashchange", () => { const y = yearFromHash(); if (y) setFocus(y); });
 setFocus(yearFromHash() ?? peak);
+
+// ---- Attract mode ------------------------------------------------------------
+// So visitors who don't realise the timeline is live still see it move: hold
+// on the peak for a moment, glide slowly to the last year, sweep back to the
+// first, return to the peak and rest. Any touch, click, key or scroll stops it
+// for good. Skipped for deep links (#2008), the share picture and reduced motion.
+if (!SHARE && !yearFromHash() && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+  const HOLD = 2.5, PAUSE = 0.8, SEC_PER_YEAR = 0.8;
+  const legs = [[peak, Y1], [Y1, Y0], [Y0, peak]].filter(([a, b]) => a !== b);
+  const ease = (u) => 0.5 - 0.5 * Math.cos(Math.PI * u);
+  let leg = 0, t = -HOLD, last = null, stopped = false, raf = 0;
+  const stop = () => { stopped = true; cancelAnimationFrame(raf); };
+  for (const ev of ["pointerdown", "keydown", "wheel", "touchstart"]) addEventListener(ev, stop, { capture: true, passive: true });
+  const step = (now) => {
+    if (stopped) return;
+    // A hidden tab pauses requestAnimationFrame; capping the step means the
+    // sweep resumes where it was instead of jumping ahead.
+    t += last === null ? 0 : Math.min(0.05, (now - last) / 1000);
+    last = now;
+    if (t >= 0) {
+      const [a, b] = legs[leg];
+      const u = Math.min(1, t / (Math.abs(b - a) * SEC_PER_YEAR));
+      setFocus(a + (b - a) * ease(u));
+      if (u >= 1) {
+        if (++leg >= legs.length) return;
+        t = -PAUSE;
+      }
+    }
+    raf = requestAnimationFrame(step);
+  };
+  if (legs.length) raf = requestAnimationFrame(step);
+}
 </script>
 </body>
 </html>
