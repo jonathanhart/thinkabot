@@ -43,6 +43,8 @@ export interface TopicFile {
     // A visible link to the page's source code. It shows before anyone guesses,
     // so it must not point anywhere that names the answer.
     source?: { href: string; text?: string; note?: string };
+    // Link-preview settings. image is the full URL of the hosted og.png from map/shot.ts.
+    share?: { url?: string; image?: string; description?: string };
     reveal: { title: string; paragraphs: string[]; link?: { text: string; href: string } };
   };
 }

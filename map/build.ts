@@ -147,6 +147,25 @@ const sourceHtml = src
   ? `  <footer class="source"><a href="${escapeHtml(src.href)}" rel="noopener">&lt;/&gt; ${escapeHtml(src.text ?? "Source code")} ↗</a>${src.note ? `<small>${escapeHtml(src.note)}</small>` : ""}</footer>`
   : "";
 
+// Link-preview tags, so a shared link shows a picture, the question and the
+// lede. Without map.share the page still gets a title and description.
+const share = map.share;
+for (const k of ["url", "image"] as const) {
+  if (share?.[k] && !/^https?:\/\//.test(share[k]!)) throw new Error(`map.share.${k} must be a full http(s) URL`);
+}
+const shareDesc = escapeHtml(share?.description ?? map.lede ?? DEFAULTS.lede);
+const shareTitle = escapeHtml(map.title ?? DEFAULTS.title);
+const shareHtml = [
+  `<meta name="description" content="${shareDesc}">`,
+  `<meta property="og:type" content="website">`,
+  `<meta property="og:title" content="${shareTitle}">`,
+  `<meta property="og:description" content="${shareDesc}">`,
+  share?.url ? `<meta property="og:url" content="${escapeHtml(share.url)}">` : "",
+  share?.image ? `<meta property="og:image" content="${escapeHtml(share.image)}"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="A dark world map with a handful of countries glowing">` : "",
+  `<meta name="twitter:card" content="${share?.image ? "summary_large_image" : "summary"}">`,
+  share?.image ? `<meta name="twitter:image" content="${escapeHtml(share.image)}">` : "",
+].filter(Boolean).join("\n");
+
 // "</" inside inline JSON would end the script tag early.
 const inline = (s: string) => s.replace(/<\//g, "<\\/");
 const template = await Bun.file(join(import.meta.dir, "template.html")).text();
@@ -162,6 +181,7 @@ const stripped = template
   .replace("__C_MID__", colors.mid)
   .replace("__C_FRESH__", colors.fresh)
   .replace("__SOURCE__", sourceHtml)
+  .replace("__SHARE__", shareHtml)
   .replace("/*__SIGMA__*/1.6", String(SIGMA));
 const page = (lockJson: string, worldJson: string) => stripped
   .replace("/*__DATA__*/null", inline(JSON.stringify(data)))

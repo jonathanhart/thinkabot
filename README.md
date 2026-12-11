@@ -13,6 +13,7 @@ bun thinkabot.ts run    --topic topics/mine.json   # search, fetch, extract (res
 bun thinkabot.ts stats  --topic topics/mine.json   # what's been collected so far
 bun thinkabot.ts export --topic topics/mine.json   # rewrite the CSV and JSON from the database
 bun map/build.ts        --topic topics/mine.json   # build the puzzle map
+bun map/shot.ts         --topic topics/mine.json   # take its link-preview picture
 bun test
 ```
 
@@ -110,6 +111,7 @@ Add a `map` section to the topic, then run `bun map/build.ts --topic …`. It wr
   "excludeCountries": ["Portugal"],
   "knownEvents": [{ "country": "France", "year": 2006, "label": "Lyon, opening night", "source": "festival archive" }],
   "knownEventWeight": 3,
+  "share": { "url": "https://example.org/puzzle/", "image": "https://example.org/puzzle/og.png" },
   "source": { "href": "https://github.com/you/your-repo", "text": "Source code on GitHub", "note": "Open source, MIT." },
   "reveal": {
     "title": "The Copper Moths.",
@@ -124,6 +126,8 @@ How the map works:
 - **Colour** is the average year of a country's records, running from the `old` colour to `fresh`.
 - **Brightness** weighs each record by its distance from a focus year (Gaussian, σ = 1.6 years: half weight at 2 years, almost none at 4). It's measured against the busiest any country gets anywhere on the timeline, so quiet years go nearly dark and busy ones blaze. Colours also lose saturation as they dim. The focus starts at the year of peak activity, dragging the timeline strip moves it smoothly, and the timeline bars dim and brighten with the same window. A link ending in `#2004` opens the map focused on 2004.
 - **What counts:** only `named` records count. `knownEvents` adds events you know about from other sources, each counted as `knownEventWeight` records (default 1), so documented events can outweigh passing mentions. Extra fields on an event, such as `label` and `source`, are your own notes and never reach the page. `excludeCountries` (default: `match.homeCountries`) stays dark.
+
+**Link previews:** every map carries link-preview tags (title, lede, a large image card). Run `bun map/shot.ts --topic …` to take the preview picture, a 1200×630 screenshot of the map in its share layout (open any map with `#share` to see it), saved as `out/<topic name>/og.png`. It needs Chrome or Chromium (set `CHROME` if it is somewhere unusual). Host the picture next to the page and set `share.url` and `share.image` to their full URLs.
 
 **The answer is not in the page:**
 
