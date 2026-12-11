@@ -45,12 +45,12 @@ const articles = (await articlesFile.json()).articles as any[];
 
 // Count articles naming the subject, per country and year.
 const merged = new Map<string, Event>();
-const add = (c: string, y: number) => {
+const add = (c: string, y: number, n = 1) => {
   if (y < WINDOW[0] || y > WINDOW[1]) return;
   const k = `${c}|${y}`;
   const e = merged.get(k);
-  if (e) e.n++;
-  else merged.set(k, { c, y, n: 1 });
+  if (e) e.n += n;
+  else merged.set(k, { c, y, n });
 };
 let reportCount = 0;
 const reportYears: number[] = [];
@@ -63,9 +63,12 @@ for (const a of articles) {
   reportYears.push(y);
 }
 const reportCountries = new Set([...merged.values()].map((e) => e.c));
-// Events the topic knows about from other sources, one each.
+// Events the topic knows about from other sources. Each counts as
+// knownEventWeight reports (default 1), so documented events can outweigh
+// passing mentions in the news.
+const knownWeight = map.knownEventWeight ?? 1;
 const known = (map.knownEvents ?? []).filter((k) => k.year >= WINDOW[0] && k.year <= WINDOW[1]);
-for (const k of known) add(k.country, k.year);
+for (const k of known) add(k.country, k.year, knownWeight);
 const data = { window: WINDOW, events: [...merged.values()].sort((a, b) => a.c.localeCompare(b.c) || a.y - b.y) };
 if (!data.events.length) {
   console.error("nothing to map: no named articles with a country and a year in the window, and no known events.");
@@ -97,7 +100,7 @@ const method =
   `How the map is built: ${reportCount} news reports naming the subject` +
   (reportYears.length ? ` (${Math.min(...reportYears)}–${Math.max(...reportYears)})` : "") +
   `, collected with thinkabot` +
-  (known.length ? `, plus ${known.length} events known from other sources${knownOnly.length ? ` (${knownOnly.join(", ")} appear only there)` : ""}` : "") +
+  (known.length ? `, plus ${known.length} documented events${knownWeight !== 1 ? `, each counted as ${knownWeight} reports` : ""}${knownOnly.length ? ` (${knownOnly.join(", ")} appear only there)` : ""}` : "") +
   `. Colour is the average year of a country's reports. Brightness weighs each report by how close it is to the focus year: ` +
   `full weight in that year, about half at ${Math.round(SIGMA * 1.18)} years away, almost nothing at ${Math.round(SIGMA * 2.5)}, ` +
   `measured against the busiest moment on the whole timeline, so quiet years go nearly dark. ` +

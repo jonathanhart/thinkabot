@@ -37,7 +37,9 @@ export interface TopicFile {
     giveaways?: string[];
     clues?: string[];
     excludeCountries?: string[];
+    // Extra fields (a label, a source) are allowed and stay out of the page.
     knownEvents?: { country: string; year: number }[];
+    knownEventWeight?: number;
     reveal: { title: string; paragraphs: string[]; link?: { text: string; href: string } };
   };
 }
@@ -86,6 +88,8 @@ export function compileTopic(raw: TopicFile): Topic {
   if (raw.map) {
     if (!raw.map.answers?.length) throw new TopicError("map.answers needs at least one accepted answer");
     if (!raw.map.reveal?.title) throw new TopicError("map.reveal.title is missing");
+    const w = raw.map.knownEventWeight;
+    if (w !== undefined && !(typeof w === "number" && w > 0)) throw new TopicError("map.knownEventWeight must be a positive number");
   }
   return {
     name: raw.name,

@@ -108,7 +108,8 @@ Add a `map` section to the topic, then run `bun map/build.ts --topic …`. It wr
   "giveaways": ["circus", "acrobat", "trapeze"],
   "clues": [],
   "excludeCountries": ["Portugal"],
-  "knownEvents": [{ "country": "France", "year": 2006 }],
+  "knownEvents": [{ "country": "France", "year": 2006, "label": "Lyon, opening night", "source": "festival archive" }],
+  "knownEventWeight": 3,
   "reveal": {
     "title": "The Copper Moths.",
     "paragraphs": ["Every lit country hosted the Copper Moths."],
@@ -121,7 +122,7 @@ How the map works:
 
 - **Colour** is the average year of a country's records, running from the `old` colour to `fresh`.
 - **Brightness** weighs each record by its distance from a focus year (Gaussian, σ = 1.6 years: half weight at 2 years, almost none at 4). It's measured against the busiest any country gets anywhere on the timeline, so quiet years go nearly dark and busy ones blaze. Colours also lose saturation as they dim. The focus starts at the year of peak activity, dragging the timeline strip moves it smoothly, and the timeline bars dim and brighten with the same window. A link ending in `#2004` opens the map focused on 2004.
-- **What counts:** only `named` records count. `knownEvents` adds events you know about from other sources. `excludeCountries` (default: `match.homeCountries`) stays dark.
+- **What counts:** only `named` records count. `knownEvents` adds events you know about from other sources, each counted as `knownEventWeight` records (default 1), so documented events can outweigh passing mentions. Extra fields on an event, such as `label` and `source`, are your own notes and never reach the page. `excludeCountries` (default: `match.homeCountries`) stays dark.
 
 **The answer is not in the page:**
 
